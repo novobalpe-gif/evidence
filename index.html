@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evidence obchodníků</title>
+</head>
+<body style="margin:24px;font:16px/1.5 Arial,Helvetica,sans-serif;color:#1c1e21">
+<p id="st">Načítám…</p>
+<script>
+// Otevře aplikaci bez přihlášení ke Googlu: požadavky jdou bez cookies, takže nezáleží na účtech v prohlížeči.
+// Obsah stránky se pokaždé stáhne aktuální; tenhle soubor se při úpravách aplikace nemění. #prehled = přehled.
+(function () {
+  var URL_ = 'https://script.google.com/macros/s/AKfycbw-mj_diWUO35yut3UavqNCId80m2t5Hs3_pjTPZgFHMEmvJSWs7f-b9sfIhroJXR9QdA/exec';
+  var self_ = location.href.split('#')[0], prehled = location.hash === '#prehled';
+  function api(fn, args) {
+    return fetch(URL_, {method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({fn: fn, args: args})})
+      .then(function (r) { return r.json(); }, function () { throw new Error('Nepodařilo se spojit s Googlem. Zkontrolujte internet a zkuste to znovu.'); })
+      .then(function (d) {
+        if (!d.ok) throw new Error(d.error || 'Nepodařilo se to, zkuste to znovu.');
+        if (fn === 'getInit' && d.res && d.res.cfg) d.res.cfg.overviewUrl = self_ + '#prehled';
+        return d.res;
+      });
+  }
+  function runner(ok, fail) {
+    return new Proxy({}, {get: function (_, name) {
+      if (name === 'withSuccessHandler') return function (f) { return runner(f, fail); };
+      if (name === 'withFailureHandler') return function (f) { return runner(ok, f); };
+      return function () {
+        var args = [].slice.call(arguments);
+        api(name, args).then(function (v) { if (ok) ok(v); }, function (e) { if (fail) fail(e); });
+      };
+    }});
+  }
+  window.google = {script: {}};
+  Object.defineProperty(window.google.script, 'run', {get: function () { return runner(null, null); }});
+  window.addEventListener('hashchange', function () { location.reload(); });
+  api('page', [prehled ? 'prehled' : '']).then(function (html) {
+    html = html.replace('<head>', '<head><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + (prehled ? 'Evidence obchodníků – přehled' : 'Evidence obchodníků') + '</title>');
+    document.open(); document.write(html); document.close();
+  }, function (e) { document.getElementById('st').textContent = e.message; });
+})();
+</script>
+</body>
+</html>
